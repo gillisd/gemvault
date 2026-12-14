@@ -24,10 +24,16 @@ RUN dnf \
 	sqlite3 \
 	&& dnf clean all
 
-# The oldest Bundler with the after-eval hook, which an addressed vault needs.
-# The plugin machinery these specs exercise is Bundler's own,
-# so a stale version silently tests different code.
-RUN gem install --no-document bundler -v 4.1.0
+# The newest RubyGems and Bundler, whatever they are when the image is built:
+# the project assumes its users run both, and the machinery these specs
+# exercise is theirs, so a stale copy silently tests different code. Fedora's
+# packaged RubyGems trails upstream -- 4.0.22 while 4.1.2 was current -- and
+# 4.1.2 changed what it passes to every gem source, which broke `gem install
+# --source` from a vault outright while this image stayed green. Bundler is
+# installed in its own right because the update leaves the image's newest
+# Bundler where it was, and it stays a regular gem rather than a default one.
+RUN gem update --system --no-document \
+	&& gem install --no-document bundler
 
 # sqlite3 is not a gemvault runtime dependency; install it here so the upgrade
 # integration test can read the committed legacy SQLite (Dbvault) fixture it

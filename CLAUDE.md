@@ -15,7 +15,7 @@ Do NOT modify `.rubocop.yml` or use inline `# rubocop:disable` tags without expl
 7. Making new files, classes, modules, and methods IS NOT overengineering
 8. BEFORE writing code, identify which domain concept owns the behavior. Each class and module should have a single responsibility. If the new behavior doesn't fit an existing class's responsibility, create a new one — don't expand the scope of what's already there.
 9. DO NOT name classes with suffixes like "-er" or "-or" unless using a canonical pattern name (e.g., Parser, Router, Controller)
-10. ALWAYS write specs first. The workflow is: identify the domain concept (rule 5), write specs describing its behavior, then implement. No implementation without a failing spec.
+10. ALWAYS write specs first. The workflow is: identify the domain concept (rule 8), write specs describing its behavior, then implement. No implementation without a failing spec.
 11. Integration specs are the first line of defense for CLI-tool bugs. For any bug reported from using the CLI tool (not the gemvault lib / Ruby API), the FIRST spec you write is an integration spec that reproduces the user's exact invocation — real subprocess, real vault, real exit code. Stub-heavy unit specs are complementary, not sufficient: they prove internal logic produces the expected value assuming surrounding wiring works, but a user's bug report is evidence the wiring didn't work.
 12. If an integration spec is not catching a reported CLI-tool bug, one of two things is true, and the fix starts by diagnosing which: (a) existing integration specs are not specific enough — extend them to cover the exact scenario before touching production code; or (b) the scenario is not spec'd at all, which means the work is not a bug fix but a new feature — write integration specs for the contract first (per rule 1), then implement.
 13. NEVER write to /tmp. Use /workspace/tmp
@@ -39,6 +39,31 @@ One exception: the plugin must always load on an older Bundler. Bundler
 installs the newest plugin for a `type: :vault` source on every fresh install,
 so a plugin that refuses to load breaks those bundles the moment it is
 published. Gate the feature that needs the newer Bundler, never the load.
+
+## Latest RubyGems and Bundler
+
+Always assume the latest released RubyGems and Bundler. Design for them, and
+read, reproduce and test against them: behaviour seen on an older release of
+either is not evidence about what users run. RubyGems 4.1.2 began passing its
+compact-index cache to every gem source, which broke `gem install --source
+vault.gemv` outright while every spec still passed on the RubyGems 4.0.22 that
+Fedora packages.
+
+Before working on anything that touches RubyGems or Bundler, make sure you are
+up to date, and update what is behind:
+
+```bash
+gem search --remote --exact rubygems-update  # the latest RubyGems
+gem search --remote --exact bundler          # the latest Bundler
+gem -v; bundle -v                            # what this machine runs
+gem update --system                          # brings both up to date
+bundle update --bundler                      # moves Gemfile.lock to that Bundler
+podman run --rm gemvault-test:latest sh -c 'gem -v; bundle -v'  # what the integration specs run
+```
+
+This covers the test image and CI as much as a developer's machine. A result
+from one that is behind is reported with the version it came from, never as how
+gemvault behaves.
 
 ## Project Overview
 
@@ -77,7 +102,7 @@ gem install --source file:///path/to/myvault.gemv foo
 - `lib/gemvault/legacy_tarvault.rb` — read-only backend for a format-2 (manifest.json) vault; derives its index from the stored gems instead of parsing that manifest, so `gemvault upgrade` migrates one through the ordinary pipeline
 - `lib/gemvault/manifest_text.rb` — the manifest's on-disk notation: a header plus one whitespace-separated line per gem, validated field by field on read
 - `lib/gemvault/timestamp.rb` — the space-free notation a vault records times in, and conversion of a legacy vault's times into it
-- `lib/gemvault/cli.rb` — CLI dispatcher (new/add/list/remove/extract)
+- `lib/gemvault/cli.rb` — CLI dispatcher (new/add/list/remove/extract/upgrade/doctor)
 - `lib/gemvault/ghost_specification.rb` — installation records whose gem directory is gone; swept by `gemvault doctor` (issue #23)
 - `lib/bundler/plugin/vault_source.rb` — Bundler `Plugin::API::Source` implementation
 - `lib/gemvault/source_address.rb` — the `https://gemvault.invalid/<vault path>/` address a Gemfile uses to name a vault as an ordinary gem source
@@ -170,9 +195,13 @@ against something other than the code under test:
    made the first fix for issue #13 pass its specs while still failing for the
    reporter. Neither `Dockerfile.test` nor `ContainerHelper#podman_run` should
    grow an `ENV`/`-e` for either variable.
-4. **Bundler is pinned to the version users run, not the image's default gem.**
-   The plugin machinery under test is Bundler's own, so a stale default silently
-   tests different code.
+4. **RubyGems and Bundler are the newest released when the image is built, not
+   Fedora's packages.** `Dockerfile.test` runs `gem update --system` and
+   installs Bundler unpinned: the machinery under test is theirs, and every
+   spec passed on Fedora's RubyGems 4.0.22 while `gem install --source` from a
+   vault was broken on 4.1.2. `spec/integration/latest_toolchain_spec.rb` fails
+   when a cached image falls behind; `rake spec:teardown spec:build` brings it
+   level.
 5. **dnf runs with stock settings — weak dependencies included.** On a real
    Fedora machine `dnf install ruby` pulls the unbundled default-gem RPMs
    (`rubygem-json`, `rubygem-psych`, …) through the ruby package's Recommends.
