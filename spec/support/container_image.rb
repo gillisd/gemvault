@@ -48,13 +48,33 @@ class ContainerImage
   # Idempotent so that `rake clobber` and a teardown of a tree that never built
   # the image both stay quiet.
   def destroy
-    return false unless exists?
+    remove_tagged_build if exists?
+    remove_untagged_builds
+  end
 
+  private
+
+  def remove_tagged_build
     remove_containers
     @shell.run(*Podman.command("rmi", @name)) || raise(Error, "podman rmi of #{@name} failed")
   end
 
-  private
+  # A rebuild moves the tag to the new image and leaves the one it replaced
+  # untagged, and podman keeps every layer an untagged image stands on. One
+  # such build left behind keeps the `gem update --system` layer in the cache,
+  # so the build after a teardown reuses a RubyGems and Bundler of whatever age
+  # that layer is instead of fetching the newest -- and fetching the newest is
+  # why the image is torn down when latest_toolchain_spec.rb says it is behind.
+  def remove_untagged_builds
+    @shell.run(*Podman.command("image", "prune", "--force", "--filter", "label=#{label}")) ||
+      raise(Error, "podman image prune of #{@name} builds failed")
+  end
+
+  # What every build of this image carries, so that one which has lost the tag
+  # to a later build can still be found.
+  def label
+    "built-as=#{@name}"
+  end
 
   def built_on_attempt?(attempt)
     command = build_command
@@ -70,7 +90,7 @@ class ContainerImage
   # cache key. It is what makes a build notice that the source changed.
   def build_command
     Podman.command("build", "--network=host", "-v", "#{@root}:/src:ro,z",
-                   "--build-arg", "SOURCE_DIGEST=#{@digest}",
+                   "--build-arg", "SOURCE_DIGEST=#{@digest}", "--label", label,
                    "-t", @name, "-f", "Dockerfile.test", ".")
   end
 
