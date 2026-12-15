@@ -51,7 +51,7 @@ class Gem::Source::Vault < Gem::Source
     dest.to_s
   end
 
-  def dependency_resolver_set(prerelease = nil)
+  def dependency_resolver_set(prerelease = nil, **_index_options)
     require_relative "../resolver/vault_set"
     set = Gem::Resolver::VaultSet.new(self)
     set.prerelease = prerelease

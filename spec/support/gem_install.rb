@@ -19,6 +19,8 @@ module GemInstall
     preamble = FixtureScript.preamble(gems: [[gem_name, version]])
     <<~SH
       #{preamble}
+      cd /
+      rm -rf $WORKDIR/gems
       SYSTEM_GEM_PATH=$(ruby -e 'puts Gem.path.join(":")')
       export GEM_HOME=$(mktemp -d)
       export GEM_PATH="$GEM_HOME:$SYSTEM_GEM_PATH"

@@ -9,6 +9,12 @@ RSpec.describe "gem install with vault source", :integration do
       .to succeed_showing(GemInstall::LOADING_SPECS_MESSAGE)
   end
 
+  it "extracts the gem out of the vault" do
+    expect(run_gem_install(gem_name: "vault_verbose", vault_flags: "--verbose --source $WORKDIR/test.gemv",
+                           assertions: "true"))
+      .to succeed_showing("Extracting vault_verbose-1.0.0.gem from vault at")
+  end
+
   it "accepts a file:// URI as the source" do
     expect(run_gem_install(gem_name: "vault_fileuri", vault_flags: "--source file://$WORKDIR/test.gemv",
                            assertions: "true"))
