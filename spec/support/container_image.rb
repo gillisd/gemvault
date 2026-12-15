@@ -46,13 +46,23 @@ class ContainerImage
   end
 
   # Idempotent so that `rake clobber` and a teardown of a tree that never built
-  # the image both stay quiet.
+  # the image both stay quiet, as does one on a machine whose podman is missing
+  # or cannot reach its images: there is nothing there it could remove.
   def destroy
+    return false unless podman_ready?
+
     remove_tagged_build if exists?
     remove_untagged_builds
   end
 
   private
+
+  # Missing podman and a podman that cannot reach its storage (a stopped
+  # podman machine) fail every command alike, so listing images tells both
+  # apart from a podman that can remove what it finds.
+  def podman_ready?
+    @shell.run(*Podman.command("image", "ls", "--quiet"), silent: true)
+  end
 
   def remove_tagged_build
     remove_containers

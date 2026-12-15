@@ -78,4 +78,12 @@ RSpec.describe "ContainerImage#destroy" do
       expect(shell).to have_received(:run).with(*prune_command)
     end
   end
+
+  context "without a working podman" do
+    before { allow(shell).to receive(:run).and_return(false) }
+
+    it "raises nothing" do
+      expect { image.destroy }.not_to raise_error
+    end
+  end
 end
