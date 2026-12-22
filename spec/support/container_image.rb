@@ -137,12 +137,14 @@ class ContainerImage
   end
 
   # A container does not match its image's label, so the containers are found
-  # by the id of each build they were made from.
+  # by what they were made from: the tagged image, which may predate the label,
+  # and the id of each labelled build.
   def remove_containers
-    ids = builds
-    return if ids.empty?
+    ancestors = (exists? ? [@name] : []) + builds
+    return if ancestors.empty?
 
-    strays = @shell.capture(*Podman.command("ps", "-aq", *ids.flat_map { |id| ["--filter", "ancestor=#{id}"] })).split
+    strays = @shell.capture(*Podman.command("ps", "-aq", *ancestors.flat_map { |id| ["--filter", "ancestor=#{id}"] }))
+                   .split
     return if strays.empty?
 
     @shell.run(*Podman.command("rm", "-f", *strays)) ||

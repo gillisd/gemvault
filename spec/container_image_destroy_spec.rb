@@ -6,7 +6,8 @@ RSpec.describe "ContainerImage#destroy" do
   let(:exists_command) { ["podman", "image", "exists", image_name] }
   let(:list_command) { ["podman", "image", "ls", "--quiet"] }
   let(:builds_command) { ["podman", "images", "--quiet", "--filter", "label=built-as=#{image_name}"] }
-  let(:containers_command) { ["podman", "ps", "-aq", "--filter", "ancestor=img1", "--filter", "ancestor=img2"] }
+  let(:ancestors) { %W[#{image_name} img1 img2] }
+  let(:containers_command) { ["podman", "ps", "-aq", *ancestors.flat_map { |id| ["--filter", "ancestor=#{id}"] }] }
   let(:builds) { "img1\nimg2\n" }
   let(:leftovers) { "" }
   let(:strays) { "" }
@@ -85,7 +86,20 @@ RSpec.describe "ContainerImage#destroy" do
     end
   end
 
+  context "when the image carries no build label" do
+    let(:builds) { "" }
+    let(:ancestors) { [image_name] }
+    let(:strays) { "aaa\n" }
+
+    it "removes the containers made from it" do
+      image.destroy
+      expect(shell).to have_received(:run).with("podman", "rm", "-f", "aaa")
+    end
+  end
+
   context "when the image was never built" do
+    let(:ancestors) { %w[img1 img2] }
+
     before { allow(shell).to receive(:run).with(*exists_command, silent: true).and_return(false) }
 
     it "does not ask podman to remove the image" do
