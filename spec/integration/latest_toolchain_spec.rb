@@ -11,11 +11,11 @@ RSpec.describe "the integration image", :integration do
     subject(:report) { toolchain_report(LatestToolchain::UNREACHABLE) }
 
     it "says the latest RubyGems is unknown" do
-      expect(report).to succeed_showing("RubyGems release unknown: rubygems.org could not be reached")
+      expect(report).to succeed_showing("RubyGems release unknown: no version in rubygems.org's reply")
     end
 
     it "says the latest Bundler is unknown" do
-      expect(report).to succeed_showing("Bundler release unknown: rubygems.org could not be reached")
+      expect(report).to succeed_showing("Bundler release unknown: no version in rubygems.org's reply")
     end
 
     it "does not call the image behind" do

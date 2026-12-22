@@ -169,7 +169,8 @@ bundle exec rake spec:teardown   # remove it
 Integration specs serve the tree's own gems from a local gem index (`GemIndex`)
 to avoid rubygems.org resolution during testing. The one exception is
 `spec/integration/latest_toolchain_spec.rb`, which asks rubygems.org for the
-latest RubyGems and Bundler; offline it says the release is unknown.
+latest RubyGems and Bundler; offline its examples fail, reporting the release
+as unknown rather than the image as behind.
 
 Rubycritic scores `lib/`, `spec/support/`, `test/` and `shim/` but not spec
 example files: flog taxes each block-nesting level, so idiomatic
