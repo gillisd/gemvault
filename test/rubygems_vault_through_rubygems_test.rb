@@ -2,9 +2,6 @@ require "test_helper"
 require "rubygems/commands/install_command"
 require_relative "support/rubygems_source_vault_case"
 
-# Calls into the vault the way the running RubyGems does, rather than the way
-# the vault expects to be called, so a RubyGems that changes what it passes
-# to its sources fails here without a container.
 class RubygemsVaultThroughRubygemsTest < RubygemsSourceVaultCase
   def setup
     super
@@ -17,8 +14,7 @@ class RubygemsVaultThroughRubygemsTest < RubygemsSourceVaultCase
   end
 
   def test_best_set_finds_gem_in_vault
-    request = Gem::Resolver::DependencyRequest.new(Gem::Dependency.new("alpha"), nil)
-    found = Gem::Resolver::BestSet.new(Gem::SourceList.from([vault_source])).find_all(request)
+    found = Gem::Resolver::BestSet.new(Gem::SourceList.from([vault_source])).find_all(alpha_request)
 
     assert_equal %w[1.0.0 2.0.0], found.map { |spec| spec.version.to_s }.sort
   end
@@ -27,5 +23,22 @@ class RubygemsVaultThroughRubygemsTest < RubygemsSourceVaultCase
     Gem::Commands::InstallCommand.new.handle_options(["--clear-sources", "--source", @vault_path.to_s, "alpha"])
 
     assert_equal [Gem::Source::Vault], Gem.sources.sources.map(&:class)
+  end
+
+  def test_resolver_spec_downloads_from_vault
+    found = vault_source.dependency_resolver_set.find_all(alpha_request).max_by(&:version)
+    home = @tmpdir / "home"
+
+    assert_equal (home / "cache" / "alpha-2.0.0.gem").to_s, found.download(install_dir: home.to_s)
+  end
+
+  def test_created_at_for_tuple_is_unknown
+    assert_nil vault_source.created_at_for_tuple(name_tuple("alpha", "2.0.0"))
+  end
+
+  private
+
+  def alpha_request
+    Gem::Resolver::DependencyRequest.new(Gem::Dependency.new("alpha"), nil)
   end
 end

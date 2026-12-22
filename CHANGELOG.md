@@ -16,10 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   set (`--cooldown`, a gemrc `:cooldown:` or Bundler's `cooldown`). RubyGems
   4.1 asks every source when each gem was published, and the vault source
   crashed with `undefined method 'scheme' for an instance of String`. A vault
-  records no publish times, so RubyGems now warns that the source published
-  none and holds nothing back.
-- The vault source accepts the `checksum:` RubyGems 4.1 may pass when it asks
-  a source for a gem, and refuses a gem whose SHA256 differs from it.
+  records no publish times, so its gems are never held back; RubyGems warns of
+  that when no source in the command publishes times.
 
 ## [0.3.1] - 2026-11-17
 

@@ -38,18 +38,19 @@ class Gem::Source::Vault < Gem::Source
     spec
   end
 
-  def download(spec, dir = Dir.pwd, checksum: nil)
+  def download(spec, dir = Dir.pwd)
     verbose "Extracting #{spec.file_name} from vault at #{@path}"
     bytes = Gemvault::Vault.open(@path) { |vault| vault.gem_data(entry_for(spec)) }
-    verify_checksum(spec, bytes, checksum) if checksum
 
     dest = Pathname(dir).join("cache").tap(&:mkpath).join(spec.file_name)
     dest.binwrite(bytes)
     dest.to_s
   end
 
-  # A vault records no publish times, so a cooldown has nothing to hold back
-  # and RubyGems warns that the source published none.
+  # Gem::Source reads publish times over HTTP and asks uri.scheme first, and a
+  # vault's uri is a plain path. A vault records no publish times: RubyGems warns
+  # of that when no source in the command publishes any, and otherwise lets the
+  # vault's gems past a cooldown without a word.
   def created_at(_name, _version, _suffix = nil)
     nil
   end
@@ -93,15 +94,6 @@ class Gem::Source::Vault < Gem::Source
   end
 
   private
-
-  # Required here rather than at the top, as RubyGems itself does: only a
-  # source that publishes checksums makes RubyGems pass one.
-  def verify_checksum(spec, bytes, checksum)
-    require "digest"
-    return if Digest::SHA256.hexdigest(bytes) == checksum
-
-    raise Gem::Exception, "SHA256 checksum mismatch for #{spec.file_name}"
-  end
 
   def entry_for(spec)
     Gemvault::GemEntry.from_spec(spec)
