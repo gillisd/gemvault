@@ -7,31 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Added
-- A Gemfile can name a vault by a gem source address,
-  `source "https://gemvault.invalid/<path to vault>/"`, instead of
-  `type: :vault`. The plugin publishes the vault as a local gem index and
-  mirrors the address to it from Bundler's `after-eval` hook, so the Gemfile
-  and lockfile carry no plugin source and Dependabot can read both. Requires
-  Bundler 4.1.0 or newer and the plugin installed with `bundle plugin install`
-  by that Bundler; commit `.bundle/plugin` so that Dependabot's clone has it.
-- Tarball vault format ("Tarvault"): new vaults are portable tarballs with a
-  plain-text `manifest` index and per-gem SHA256 integrity, with no sqlite3
-  dependency on the read/write path (works on JRuby). The original SQLite
-  format ("Dbvault") is still read transparently.
-- Vaults carry an explicit on-disk **format version**, decoupled from the gem
-  version and validated on open; gemvault refuses a vault written by a newer
-  gemvault instead of misreading it.
-- `gemvault upgrade` migrates a vault to the current format (e.g. SQLite → tar),
-  preserving every gem, writing a `.bak` backup by default, with `--dry-run` and
-  `--no-backup` flags. Timestamps survive a v1 upgrade; a v2 vault's are
-  restamped, its stored times living in an index this gemvault no longer reads
-  (see Changed). It is a no-op on an already-current vault.
-
-- All CLI commands accept `vault://` and `file://` locators wherever they take
-  a vault path, e.g. `gemvault list vault:///path/to/myvault.gemv`; resolution
-  is shared with the RubyGems source via `Gemvault::VaultPath` (issue #9).
-
 ### Fixed
 - `gem install --source <vault>` works on RubyGems 4.1.2. That release passes
   a compact-index cache to every gem source, and the vault source refused the
@@ -45,19 +20,57 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   none and holds nothing back.
 - The vault source accepts the `checksum:` RubyGems 4.1 may pass when it asks
   a source for a gem, and refuses a gem whose SHA256 differs from it.
+
+## [0.3.1] - 2026-11-17
+
+### Fixed
 - The plugin loads again on Bundler older than 4.1.0. 0.3.0 refused to, and
   because Bundler installs the newest plugin for a `type: :vault` source, that
   broke every fresh install of such a bundle on an older Bundler. An addressed vault still needs
   Bundler 4.1.0.
-- `gemvault doctor` now repairs ghost installations: a
-  `specifications/<gem>-<version>.gemspec` left behind after its gem directory
-  was removed (interrupted uninstall, hand-cleaned gem home), even when the
-  record itself is truncated or unreadable. Such a ghost of
-  `bundler-source-vault` makes every `bundle install` fail with
-  `Bundler::Plugin::MalformattedPlugin (plugins.rb was not found in the
-  plugin.)` — Bundler reinstalls the gem correctly but validates the ghost's
-  dead path — and nothing project-local can recover, because the wreck lives
-  in the ambient gem home (issue #23).
+
+## [0.3.0] - 2026-11-17
+
+### Added
+- A Gemfile can name a vault by a gem source address,
+  `source "https://gemvault.invalid/<path to vault>/"`, instead of
+  `type: :vault`. The plugin publishes the vault as a local gem index and
+  mirrors the address to it from Bundler's `after-eval` hook, so the Gemfile
+  and lockfile carry no plugin source and Dependabot can read both. Requires
+  Bundler 4.1.0 or newer and the plugin installed with `bundle plugin install`
+  by that Bundler; commit `.bundle/plugin` so that Dependabot's clone has it.
+
+### Changed
+- With Bundler 4.1.0 a project that sets `path` cannot take the plugin from
+  system gems: Bundler applies `path` before it resolves Gemfile plugins, so
+  the Gemfile needs a gem index that carries `bundler-source-vault`.
+
+## [0.2.7] - 2026-08-14
+
+### Changed
+- The manifest is now line-oriented text rather than JSON (vault format 3).
+  It was never document-shaped: a header plus one whitespace-separated line
+  per gem — name, version, platform, stored-at, SHA256, encrypted — with no
+  nesting and no free text, so `tar -xOf myvault.gemv manifest` gives you
+  something `grep` and `awk` read directly. Because every field comes from an
+  alphabet without whitespace, reading needs no parser beyond `split` plus
+  per-field validation: no recursion to exhaust the stack, no escape grammar,
+  and no library to load — which is what stops gemvault from ever activating
+  a json gem a project had locked (issue #25). Times are stored as
+  `2026-08-12T18:23:32Z`; a legacy vault's `2026-08-12 18:23:32` is converted
+  on upgrade. A format-2 vault (`manifest.json`) stays readable: it opens
+  read-only through the same path a legacy SQLite vault does, and
+  `gemvault upgrade` migrates it. That backend never parses the old manifest —
+  it derives the index from the stored gems, each of which carries its own
+  gemspec — so migrated gems keep their identity but are restamped, the old
+  index's times being unrecoverable.
+- Reading a vault's manifest is now strict: every field is validated against
+  its own alphabet, so a truncated or hand-edited manifest fails fast rather
+  than yielding a subtly broken vault.
+
+## [0.2.6] - 2026-08-13
+
+### Fixed
 - `gemvault doctor` now works in a project whose Gemfile is inline
   (`bundler/inline`). Such a script keeps its plugin index in
   `<project>/.bundle/plugin`, a root bundler only consults mid-script, so
@@ -81,18 +94,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   resolving a newer bundler-source-vault while the plugin index still names
   the old one. The first copy wins, matching the guard plugins.rb already
   applies to the vault source class (issue #26).
-- `bundle plugin install bundler-source-vault` no longer dies with
-  `LoadError: cannot load such file -- bundler/plugin/vault_source`. The shim's
-  `plugins.rb` now derives the gem root from its own installed location (local
-  plugin root, global plugin root, or plain GEM_HOME), registers any spec dirs
-  RubyGems is not searching, and resets RubyGems' spec stub cache when it
-  predates the just-installed gems (issue #10).
-- `bundle exec` no longer fails Gemfile parsing with `Could not find 'bundler'
-  (>= 2.0)` under `path: vendor` on rubies that ship bundler as a regular gem:
-  gemvault no longer declares `bundler` as a runtime dependency (issue #12).
-- Vault gems whose versions carry a non-numeric suffix (e.g. `0.2.1.patch1`)
-  install from a vault with `gem install --pre`, matching RubyGems' prerelease
-  semantics (issue #6).
+
+## [0.2.5] - 2026-08-11
+
+### Fixed
+- `gemvault doctor` now repairs ghost installations: a
+  `specifications/<gem>-<version>.gemspec` left behind after its gem directory
+  was removed (interrupted uninstall, hand-cleaned gem home), even when the
+  record itself is truncated or unreadable. Such a ghost of
+  `bundler-source-vault` makes every `bundle install` fail with
+  `Bundler::Plugin::MalformattedPlugin (plugins.rb was not found in the
+  plugin.)` — Bundler reinstalls the gem correctly but validates the ghost's
+  dead path — and nothing project-local can recover, because the wreck lives
+  in the ambient gem home (issue #23).
+
+## [0.2.2] - 2026-07-29
+
+### Fixed
 - Repeated `bundle install` no longer fails with `cannot load such file --
   bundler/plugin/vault_source` on machines that have gemvault installed
   system-wide. Bundler skips installing a plugin dependency already present on
@@ -128,29 +146,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   demand the full runtime dependency set; `vault_source.rb` reaches the rest of
   gemvault through `require_relative` alone (issue #13).
 
+## [0.2.0] - 2026-07-20
+
+### Added
+- All CLI commands accept `vault://` and `file://` locators wherever they take
+  a vault path, e.g. `gemvault list vault:///path/to/myvault.gemv`; resolution
+  is shared with the RubyGems source via `Gemvault::VaultPath` (issue #9).
+
+### Fixed
+- `bundle plugin install bundler-source-vault` no longer dies with
+  `LoadError: cannot load such file -- bundler/plugin/vault_source`. The shim's
+  `plugins.rb` now derives the gem root from its own installed location (local
+  plugin root, global plugin root, or plain GEM_HOME), registers any spec dirs
+  RubyGems is not searching, and resets RubyGems' spec stub cache when it
+  predates the just-installed gems (issue #10).
+- `bundle exec` no longer fails Gemfile parsing with `Could not find 'bundler'
+  (>= 2.0)` under `path: vendor` on rubies that ship bundler as a regular gem:
+  gemvault no longer declares `bundler` as a runtime dependency (issue #12).
+- Vault gems whose versions carry a non-numeric suffix (e.g. `0.2.1.patch1`)
+  install from a vault with `gem install --pre`, matching RubyGems' prerelease
+  semantics (issue #6).
+
 ### Changed
-- With Bundler 4.1.0 a project that sets `path` cannot take the plugin from
-  system gems: Bundler applies `path` before it resolves Gemfile plugins, so
-  the Gemfile needs a gem index that carries `bundler-source-vault`.
-- The manifest is now line-oriented text rather than JSON (vault format 3).
-  It was never document-shaped: a header plus one whitespace-separated line
-  per gem — name, version, platform, stored-at, SHA256, encrypted — with no
-  nesting and no free text, so `tar -xOf myvault.gemv manifest` gives you
-  something `grep` and `awk` read directly. Because every field comes from an
-  alphabet without whitespace, reading needs no parser beyond `split` plus
-  per-field validation: no recursion to exhaust the stack, no escape grammar,
-  and no library to load — which is what stops gemvault from ever activating
-  a json gem a project had locked (issue #25). Times are stored as
-  `2026-08-12T18:23:32Z`; a legacy vault's `2026-08-12 18:23:32` is converted
-  on upgrade. A format-2 vault (`manifest.json`) stays readable: it opens
-  read-only through the same path a legacy SQLite vault does, and
-  `gemvault upgrade` migrates it. That backend never parses the old manifest —
-  it derives the index from the stored gems, each of which carries its own
-  gemspec — so migrated gems keep their identity but are restamped, the old
-  index's times being unrecoverable.
-- `sqlite3` is no longer a runtime dependency. Gemvault runs dependency-free on
-  the tarball path (including JRuby); `sqlite3` is loaded lazily only to read a
-  legacy SQLite vault, with a clear error if it is not installed.
 - `bundler` is no longer a runtime dependency; the Bundler plugin always runs
   inside an existing Bundler process, and the declared dependency broke gem
   activation in restricted GEM_PATH contexts.
@@ -159,9 +176,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `spec:integration` rake task exists alongside a non-integration `spec:core`, the
   unit job no longer needs podman, and the integration job installs podman
   when the runner image lacks it.
-- Reading a vault's manifest is now strict: every field is validated against
-  its own alphabet, so a truncated or hand-edited manifest fails fast rather
-  than yielding a subtly broken vault.
+
+## [0.1.5] - 2026-07-12
+
+### Added
+- Tarball vault format ("Tarvault"): new vaults are portable tarballs with a
+  plain-text `manifest` index and per-gem SHA256 integrity, with no sqlite3
+  dependency on the read/write path (works on JRuby). The original SQLite
+  format ("Dbvault") is still read transparently.
+- Vaults carry an explicit on-disk **format version**, decoupled from the gem
+  version and validated on open; gemvault refuses a vault written by a newer
+  gemvault instead of misreading it.
+- `gemvault upgrade` migrates a vault to the current format (e.g. SQLite → tar),
+  preserving every gem, writing a `.bak` backup by default, with `--dry-run` and
+  `--no-backup` flags. Timestamps survive a v1 upgrade; a v2 vault's are
+  restamped, its stored times living in an index this gemvault no longer reads
+  (see Changed). It is a no-op on an already-current vault.
+
+### Changed
+- `sqlite3` is no longer a runtime dependency. Gemvault runs dependency-free on
+  the tarball path (including JRuby); `sqlite3` is loaded lazily only to read a
+  legacy SQLite vault, with a clear error if it is not installed.
 
 ### Deprecated
 - The SQLite vault format is deprecated and now **read-only**: existing SQLite
@@ -191,4 +226,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - CI runs the unit and container-backed integration suites as separate jobs, and
   the codebase is RuboCop-clean.
 
+[0.3.1]: https://github.com/gillisd/gemvault/releases/tag/v0.3.1
+[0.3.0]: https://github.com/gillisd/gemvault/releases/tag/v0.3.0
+[0.2.7]: https://github.com/gillisd/gemvault/releases/tag/v0.2.7
+[0.2.6]: https://github.com/gillisd/gemvault/releases/tag/v0.2.6
+[0.2.5]: https://github.com/gillisd/gemvault/releases/tag/v0.2.5
+[0.2.2]: https://github.com/gillisd/gemvault/releases/tag/v0.2.2
+[0.2.0]: https://github.com/gillisd/gemvault/releases/tag/v0.2.0
+[0.1.5]: https://github.com/gillisd/gemvault/releases/tag/v0.1.5
 [0.1.3]: https://github.com/gillisd/gemvault/releases/tag/v0.1.3
