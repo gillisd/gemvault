@@ -1,8 +1,8 @@
 # What the integration image runs, set against what rubygems.org has released.
 # The project assumes the latest RubyGems and Bundler, and a cached image keeps
 # whatever its build fetched, so the suite says when it has fallen behind.
-# `rake spec:teardown spec:build` brings it level: a plain rebuild reuses the
-# cached layer that fetched them.
+# `rake spec:teardown spec:build` brings it level, unless a build that failed
+# part way left the layer that fetched them cached: a plain rebuild reuses it.
 module LatestToolchain
   REPORT = <<~'SH'.freeze
     released() { gem search --remote --exact "$1" | sed -n "s/^$1 (\(.*\))$/\1/p"; }

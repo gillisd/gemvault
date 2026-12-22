@@ -47,26 +47,35 @@ class ContainerImage
 
   # Idempotent so that `rake clobber` and a teardown of a tree that never built
   # the image both stay quiet, as does one on a machine without podman. A
-  # podman that cannot reach its storage (a stopped podman machine) still holds
-  # the images, so the teardown says it left them rather than pass for done.
+  # podman that is installed but cannot list its images (a stopped podman
+  # machine, a broken containers.conf) still holds them, so the teardown says
+  # it left them rather than pass for done; and a build that survives the
+  # removal is an error, not a silent leftover.
   def destroy
-    return unless podman_installed?
-    return @log.puts(unreachable_notice) unless podman_ready?
-
-    remove_tagged_build if exists?
-    remove_untagged_builds
+    case podman_state
+    when :missing then nil
+    when :unreachable then @log.puts(unreachable_notice)
+    else remove_everything
+    end
   end
 
   private
 
-  def podman_installed?
-    @shell.run(*Podman.command("--version"), silent: true)
+  def remove_everything
+    remove_containers
+    remove_tagged_build if exists?
+    remove_untagged_builds
+    confirm_removed
   end
 
-  # A podman that cannot reach its storage fails every command that touches
-  # images, so listing them tells it apart from one that can remove them.
-  def podman_ready?
-    @shell.run(*Podman.command("image", "ls", "--quiet"), silent: true)
+  # `image ls` answers nil when podman is not installed and false when it is
+  # but cannot reach its storage.
+  def podman_state
+    case @shell.run(*Podman.command("image", "ls", "--quiet"), silent: true)
+    when nil then :missing
+    when false then :unreachable
+    else :ready
+    end
   end
 
   def unreachable_notice
@@ -74,7 +83,6 @@ class ContainerImage
   end
 
   def remove_tagged_build
-    remove_containers
     @shell.run(*Podman.command("rmi", @name)) || raise(Error, "podman rmi of #{@name} failed")
   end
 
@@ -84,9 +92,23 @@ class ContainerImage
   # so the build after a teardown reuses a RubyGems and Bundler of whatever age
   # that layer is instead of fetching the newest -- and fetching the newest is
   # why the image is torn down when latest_toolchain_spec.rb says it is behind.
+  # Prune skips a build a container still uses, and still succeeds, which is
+  # why the containers of every build go first.
   def remove_untagged_builds
     @shell.run(*Podman.command("image", "prune", "--force", "--filter", "label=#{label}")) ||
       raise(Error, "podman image prune of #{@name} builds failed")
+  end
+
+  def confirm_removed
+    leftovers = builds
+    return if leftovers.empty?
+
+    raise Error, "podman left builds of #{@name} in place: #{leftovers.join(" ")}"
+  end
+
+  # The tagged build and every untagged one, by image id.
+  def builds
+    @shell.capture(*Podman.command("images", "--quiet", "--filter", "label=#{label}")).split
   end
 
   # What every finished build of this image carries, so that one which has
@@ -114,8 +136,13 @@ class ContainerImage
                    "-t", @name, "-f", "Dockerfile.test", ".")
   end
 
+  # A container does not match its image's label, so the containers are found
+  # by the id of each build they were made from.
   def remove_containers
-    strays = @shell.capture(*Podman.command("ps", "-aq", "--filter", "ancestor=#{@name}")).split
+    ids = builds
+    return if ids.empty?
+
+    strays = @shell.capture(*Podman.command("ps", "-aq", *ids.flat_map { |id| ["--filter", "ancestor=#{id}"] })).split
     return if strays.empty?
 
     @shell.run(*Podman.command("rm", "-f", *strays)) ||
