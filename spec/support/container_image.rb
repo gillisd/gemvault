@@ -46,10 +46,12 @@ class ContainerImage
   end
 
   # Idempotent so that `rake clobber` and a teardown of a tree that never built
-  # the image both stay quiet, as does one on a machine whose podman is missing
-  # or cannot reach its images: there is nothing there it could remove.
+  # the image both stay quiet, as does one on a machine without podman. A
+  # podman that cannot reach its storage (a stopped podman machine) still holds
+  # the images, so the teardown says it left them rather than pass for done.
   def destroy
-    return false unless podman_ready?
+    return unless podman_installed?
+    return @log.puts(unreachable_notice) unless podman_ready?
 
     remove_tagged_build if exists?
     remove_untagged_builds
@@ -57,11 +59,18 @@ class ContainerImage
 
   private
 
-  # Missing podman and a podman that cannot reach its storage (a stopped
-  # podman machine) fail every command alike, so listing images tells both
-  # apart from a podman that can remove what it finds.
+  def podman_installed?
+    @shell.run(*Podman.command("--version"), silent: true)
+  end
+
+  # A podman that cannot reach its storage fails every command that touches
+  # images, so listing them tells it apart from one that can remove them.
   def podman_ready?
     @shell.run(*Podman.command("image", "ls", "--quiet"), silent: true)
+  end
+
+  def unreachable_notice
+    "podman cannot reach its images; left #{@name} and its earlier builds in place"
   end
 
   def remove_tagged_build
@@ -80,8 +89,9 @@ class ContainerImage
       raise(Error, "podman image prune of #{@name} builds failed")
   end
 
-  # What every build of this image carries, so that one which has lost the tag
-  # to a later build can still be found.
+  # What every finished build of this image carries, so that one which has
+  # lost the tag to a later build can still be found. A build that failed part
+  # way has no final image to carry it, and its cached layers stay behind.
   def label
     "built-as=#{@name}"
   end

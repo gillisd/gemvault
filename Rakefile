@@ -60,7 +60,7 @@ namespace :spec do
   desc "Build the cached image unless it already exists"
   task(:setup) { cached_image.ensure_built }
 
-  desc "Remove test containers and every build of the cached image"
+  desc "Remove test containers and every finished build of the cached image"
   task(:teardown) { cached_image.destroy }
 end
 

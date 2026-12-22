@@ -3,6 +3,9 @@ RSpec.describe "ContainerImage#destroy" do
 
   let(:rmi_command) { ["podman", "rmi", image_name] }
   let(:prune_command) { ["podman", "image", "prune", "--force", "--filter", "label=built-as=#{image_name}"] }
+  let(:exists_command) { ["podman", "image", "exists", image_name] }
+  let(:version_command) { ["podman", "--version"] }
+  let(:list_command) { ["podman", "image", "ls", "--quiet"] }
   let(:strays) { "" }
 
   before { allow(shell).to receive_messages(run: true, capture: strays) }
@@ -44,9 +47,17 @@ RSpec.describe "ContainerImage#destroy" do
     end
   end
 
-  it "raises when the image cannot be removed" do
-    allow(shell).to receive(:run).with(*rmi_command).and_return(false)
-    expect { image.destroy }.to raise_error(ContainerImage::Error, /gemvault-test:latest/)
+  it "says nothing" do
+    image.destroy
+    expect(log.string).to be_empty
+  end
+
+  context "when the image cannot be removed" do
+    before { allow(shell).to receive(:run).with(*rmi_command).and_return(false) }
+
+    it "raises" do
+      expect { image.destroy }.to raise_error(ContainerImage::Error, "podman rmi of gemvault-test:latest failed")
+    end
   end
 
   context "when the untagged builds cannot be removed" do
@@ -59,9 +70,7 @@ RSpec.describe "ContainerImage#destroy" do
   end
 
   context "when the image was never built" do
-    before do
-      allow(shell).to receive(:run).with("podman", "image", "exists", image_name, silent: true).and_return(false)
-    end
+    before { allow(shell).to receive(:run).with(*exists_command, silent: true).and_return(false) }
 
     it "does not ask podman to remove the image" do
       image.destroy
@@ -79,11 +88,41 @@ RSpec.describe "ContainerImage#destroy" do
     end
   end
 
-  context "without a working podman" do
-    before { allow(shell).to receive(:run).and_return(false) }
+  context "without podman" do
+    before { allow(shell).to receive(:run).with(*version_command, silent: true).and_return(false) }
 
     it "raises nothing" do
       expect { image.destroy }.not_to raise_error
+    end
+
+    it "says nothing" do
+      image.destroy
+      expect(log.string).to be_empty
+    end
+
+    it "asks podman for no images" do
+      image.destroy
+      expect(shell).not_to have_received(:run).with(*list_command, silent: true)
+    end
+  end
+
+  context "when podman cannot reach its images" do
+    before { allow(shell).to receive(:run).with(*list_command, silent: true).and_return(false) }
+
+    it "leaves the image" do
+      image.destroy
+      expect(shell).not_to have_received(:run).with(*rmi_command)
+    end
+
+    it "leaves the builds a rebuild left untagged" do
+      image.destroy
+      expect(shell).not_to have_received(:run).with(*prune_command)
+    end
+
+    it "says it left them in place" do
+      image.destroy
+      expect(log.string)
+        .to eq("podman cannot reach its images; left gemvault-test:latest and its earlier builds in place\n")
     end
   end
 end
