@@ -56,7 +56,9 @@ up to date, and update what is behind:
 gem search --remote --exact rubygems-update  # the latest RubyGems
 gem search --remote --exact bundler          # the latest Bundler
 gem -v; bundle -v                            # what this machine runs
-gem update --system                          # brings both up to date
+gem update --system                          # brings RubyGems up to date
+gem install bundler                          # and Bundler: on a distro ruby it is a
+                                             # regular gem the update leaves alone
 bundle update --bundler                      # moves Gemfile.lock to that Bundler
 podman run --rm gemvault-test:latest sh -c 'gem -v; bundle -v'  # what the integration specs run
 ```
@@ -165,7 +167,9 @@ bundle exec rake spec:teardown   # remove it
 - `spec/support/` — script fragments the integration specs assemble into those containers
 
 Integration specs serve the tree's own gems from a local gem index (`GemIndex`)
-to avoid rubygems.org resolution during testing.
+to avoid rubygems.org resolution during testing. The one exception is
+`spec/integration/latest_toolchain_spec.rb`, which asks rubygems.org for the
+latest RubyGems and Bundler; offline it says the release is unknown.
 
 Rubycritic scores `lib/`, `spec/support/`, `test/` and `shim/` but not spec
 example files: flog taxes each block-nesting level, so idiomatic
@@ -195,12 +199,14 @@ against something other than the code under test:
    made the first fix for issue #13 pass its specs while still failing for the
    reporter. Neither `Dockerfile.test` nor `ContainerHelper#podman_run` should
    grow an `ENV`/`-e` for either variable.
-4. **RubyGems and Bundler are the newest released when the image is built, not
-   Fedora's packages.** `Dockerfile.test` runs `gem update --system` and
-   installs Bundler unpinned: the machinery under test is theirs, and every
-   spec passed on Fedora's RubyGems 4.0.22 while `gem install --source` from a
-   vault was broken on 4.1.2. `spec/integration/latest_toolchain_spec.rb` fails
-   when a cached image falls behind; `rake spec:teardown spec:build` brings it
+4. **RubyGems and Bundler are upstream's latest, not Fedora's packages.**
+   `Dockerfile.test` runs `gem update --system` and installs Bundler unpinned:
+   the machinery under test is theirs, and every spec passed on Fedora's
+   RubyGems 4.0.22 while `gem install --source` from a vault was broken on
+   4.1.2. A build fetches them only when that layer is not already cached, so
+   a plain `rake spec:build` keeps whatever an earlier build fetched.
+   `spec/integration/latest_toolchain_spec.rb` fails when the image falls
+   behind; `rake spec:teardown spec:build` drops the cached layer and brings it
    level.
 5. **dnf runs with stock settings — weak dependencies included.** On a real
    Fedora machine `dnf install ruby` pulls the unbundled default-gem RPMs

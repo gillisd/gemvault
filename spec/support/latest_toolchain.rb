@@ -1,19 +1,29 @@
 # What the integration image runs, set against what rubygems.org has released.
-# The project assumes the latest RubyGems and Bundler, and a cached image goes
-# on running whatever was newest the day it was built, so the suite says when
-# it has fallen behind. `rake spec:teardown spec:build` brings it level.
+# The project assumes the latest RubyGems and Bundler, and a cached image keeps
+# whatever its build fetched, so the suite says when it has fallen behind.
+# `rake spec:teardown spec:build` brings it level: a plain rebuild reuses the
+# cached layer that fetched them.
 module LatestToolchain
   REPORT = <<~'SH'.freeze
     released() { gem search --remote --exact "$1" | sed -n "s/^$1 (\(.*\))$/\1/p"; }
-    echo "RubyGems $(gem -v) installed and $(released rubygems-update) released"
-    [ "$(gem -v)" = "$(released rubygems-update)" ] && echo "RubyGems is the latest release"
-    echo "Bundler $(bundle -v) installed and $(released bundler) released"
-    [ "$(bundle -v)" = "$(released bundler)" ] && echo "Bundler is the latest release"
+    compare() {
+      if [ -z "$3" ]; then
+        echo "$1 release unknown: rubygems.org could not be reached"
+        return
+      fi
+      echo "$1 $2 installed and $3 released"
+      [ "$2" = "$3" ] && echo "$1 is the latest release"
+    }
+    compare RubyGems "$(gem -v)" "$(released rubygems-update)"
+    compare Bundler "$(bundle -v)" "$(released bundler)"
     true
   SH
 
-  def toolchain_report
-    podman_run(REPORT)
+  # A gem source nothing listens on, standing in for a machine offline.
+  UNREACHABLE = "printf ':sources:\\n- http://127.0.0.1:9/\\n' > /root/.gemrc\n".freeze
+
+  def toolchain_report(setup = "")
+    podman_run(setup + REPORT)
   end
 end
 
