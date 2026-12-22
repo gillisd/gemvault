@@ -37,6 +37,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a compact-index cache to every gem source, and the vault source refused the
   new argument, so every install from a vault failed with `wrong number of
   arguments`.
+- `gem outdated` and `gem update` work with a vault source while a cooldown is
+  set (`--cooldown`, a gemrc `:cooldown:` or Bundler's `cooldown`). RubyGems
+  4.1 asks every source when each gem was published, and the vault source
+  crashed with `undefined method 'scheme' for an instance of String`. A vault
+  records no publish times, so RubyGems now warns that the source published
+  none and holds nothing back.
+- The vault source accepts the `checksum:` RubyGems 4.1 may pass when it asks
+  a source for a gem, and refuses a gem whose SHA256 differs from it.
 - The plugin loads again on Bundler older than 4.1.0. 0.3.0 refused to, and
   because Bundler installs the newest plugin for a `type: :vault` source, that
   broke every fresh install of such a bundle on an older Bundler. An addressed vault still needs

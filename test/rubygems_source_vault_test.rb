@@ -1,4 +1,5 @@
 require "test_helper"
+require "digest"
 require_relative "support/rubygems_source_vault_case"
 
 class RubygemsSourceVaultTest < RubygemsSourceVaultCase
@@ -25,6 +26,38 @@ class RubygemsSourceVaultTest < RubygemsSourceVaultCase
     assert_path_exists result
     assert result.end_with?("alpha-1.0.0.gem")
     assert_predicate File.size(result), :positive?
+  end
+
+  def test_download_with_matching_checksum
+    source = vault_source
+    spec = source.fetch_spec(name_tuple("alpha", "1.0.0"))
+    checksum = Digest::SHA256.file(source.download(spec, (@tmpdir / "first").to_s)).hexdigest
+
+    result = source.download(spec, (@tmpdir / "second").to_s, checksum: checksum)
+
+    assert_equal checksum, Digest::SHA256.file(result).hexdigest
+  end
+
+  def test_download_with_mismatched_checksum_raises
+    source = vault_source
+    spec = source.fetch_spec(name_tuple("alpha", "1.0.0"))
+
+    error = assert_raises(Gem::Exception) { source.download(spec, @tmpdir.to_s, checksum: "0" * 64) }
+
+    assert_match "SHA256 checksum mismatch for alpha-1.0.0.gem", error.message
+  end
+
+  def test_download_with_mismatched_checksum_writes_nothing
+    source = vault_source
+    spec = source.fetch_spec(name_tuple("alpha", "1.0.0"))
+
+    assert_raises(Gem::Exception) { source.download(spec, @tmpdir.to_s, checksum: "0" * 64) }
+
+    refute_path_exists @tmpdir / "cache" / "alpha-1.0.0.gem"
+  end
+
+  def test_created_at_is_unknown
+    assert_nil vault_source.created_at("alpha", "1.0.0")
   end
 
   def test_spaceship_sorts_before_remote
