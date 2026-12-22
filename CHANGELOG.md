@@ -66,10 +66,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   its own alphabet, so a truncated or hand-edited manifest fails fast rather
   than yielding a subtly broken vault.
 
-### Removed
-- `json` is no longer a runtime dependency. The manifest is plain text and
-  gemvault never loads json at runtime, so the `cannot load such file -- json`
-  failures 0.2.2 fixed by declaring it are retired outright (issue #25).
+### Fixed
+- gemvault no longer loads json at runtime, so a ruby without json no longer
+  fails with `cannot load such file -- json`: the failure 0.2.2 fixed and 0.2.3
+  brought back is retired outright (issue #25).
 
 ## [0.2.6] - 2026-08-13
 
@@ -110,6 +110,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   plugin.)` — Bundler reinstalls the gem correctly but validates the ghost's
   dead path — and nothing project-local can recover, because the wreck lives
   in the ambient gem home (issue #23).
+
+## [0.2.3] - 2026-08-10
+
+### Removed
+- `json` is no longer a declared runtime dependency. The tarball vault still
+  read its `manifest.json` with json, so a ruby without json failed again with
+  `cannot load such file -- json` until 0.2.7.
 
 ## [0.2.2] - 2026-07-29
 
@@ -230,6 +237,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [0.2.7]: https://github.com/gillisd/gemvault/releases/tag/v0.2.7
 [0.2.6]: https://github.com/gillisd/gemvault/releases/tag/v0.2.6
 [0.2.5]: https://github.com/gillisd/gemvault/releases/tag/v0.2.5
+[0.2.3]: https://github.com/gillisd/gemvault/releases/tag/v0.2.3
 [0.2.2]: https://github.com/gillisd/gemvault/releases/tag/v0.2.2
 [0.2.0]: https://github.com/gillisd/gemvault/releases/tag/v0.2.0
 [0.1.5]: https://github.com/gillisd/gemvault/releases/tag/v0.1.5
