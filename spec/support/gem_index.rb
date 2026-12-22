@@ -93,6 +93,12 @@ module GemIndex
     SH
   end
 
+  # Puts gems beside the tree's own, where serve_preamble indexes them from.
+  # Runs before serve_preamble.
+  def self.offer(gem_files)
+    "mkdir -p /work/src\ncp #{gem_files} /work/src/\n"
+  end
+
   def self.gemrc_pointing_at_index
     "printf ':sources:\\n- http://127.0.0.1:#{PORT}/\\n' > /root/.gemrc\n"
   end

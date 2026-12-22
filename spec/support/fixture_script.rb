@@ -1,6 +1,9 @@
 module FixtureScript
   # Generates a bash heredoc that creates a test gem and vault inside the container.
-  # The vault is written to $WORKDIR/test.gemv. The gem is built in $WORKDIR/gems/.
+  # The vault is written to $WORKDIR/test.gemv. The gem is built in $WORKDIR/gems/,
+  # in a subshell: `gem install` takes a matching .gem file from the working
+  # directory ahead of any source, so a shell left beside the built gem would
+  # install that file and prove nothing about the vault.
   #
   # Options:
   #   gems: array of [name, version] pairs (default: one gem)
@@ -36,10 +39,12 @@ module FixtureScript
 
     <<~SH
       #{file_write_commands(name: name, gem_files: gem_files)}
+      (
       cd $WORKDIR/gems/#{name} && cat > #{name}.gemspec <<'GEMSPEC'
       #{gemspec_body(name: name, version: version, gem_files: gem_files, deps: deps)}
       GEMSPEC
       gem build #{name}.gemspec 2>&1
+      )
     SH
   end
 
