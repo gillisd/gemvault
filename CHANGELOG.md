@@ -69,7 +69,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - gemvault no longer loads json at runtime, so a ruby without json no longer
   fails with `cannot load such file -- json`: the failure 0.2.2 fixed and 0.2.3
-  brought back is retired outright (issue #25).
+  brought back is retired outright, with the move off json (issue #25).
 
 ## [0.2.6] - 2026-08-13
 
@@ -112,6 +112,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   in the ambient gem home (issue #23).
 
 ## [0.2.3] - 2026-08-10
+
+### Fixed
+- `gemvault new` creates missing parent directories of the vault path instead
+  of failing.
 
 ### Removed
 - `json` is no longer a declared runtime dependency. The tarball vault still
