@@ -10,7 +10,7 @@ RSpec.describe FixtureScript do
 
     def preamble_run
       script = %(cd #{start}\n#{described_class.preamble}\npwd\nrm -rf "$WORKDIR"\n)
-      env = { "PATH" => "#{bin}:#{ENV.fetch("PATH")}", "TMPDIR" => GemFixtures::TMP_ROOT.to_s }
+      env = { "PATH" => "#{bin}:#{ENV.fetch("PATH")}", "TMPDIR" => start }
       Open3.capture2e(env, "bash", "-c", script)
     end
 
