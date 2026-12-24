@@ -62,9 +62,10 @@ class ContainerImage
   private
 
   def remove_everything
-    remove_containers
+    builds = untagged_builds
+    remove_containers(builds)
     remove_tagged_build if exists?
-    remove_untagged_builds
+    remove_untagged_builds(builds)
     confirm_removed
   end
 
@@ -92,11 +93,13 @@ class ContainerImage
   # so the build after a teardown reuses a RubyGems and Bundler of whatever age
   # that layer is instead of fetching the newest -- and fetching the newest is
   # why the image is torn down when latest_toolchain_spec.rb says it is behind.
-  # Prune skips a build a container still uses, and still succeeds, which is
-  # why the containers of every build go first.
-  def remove_untagged_builds
-    @shell.run(*Podman.command("image", "prune", "--force", "--filter", "label=#{label}")) ||
-      raise(Error, "podman image prune of #{@name} builds failed")
+  # Removing a build by id takes its cached layers with it. A build a container
+  # still uses cannot be removed, which is why the containers go first.
+  def remove_untagged_builds(builds)
+    return if builds.empty?
+
+    @shell.run(*Podman.command("rmi", *builds)) ||
+      raise(Error, "podman rmi of untagged #{@name} builds failed")
   end
 
   def confirm_removed
@@ -107,11 +110,17 @@ class ContainerImage
   end
 
   # The builds a rebuild left untagged, by image id. An image built FROM this
-  # one inherits its label but keeps a tag of its own, so only dangling images
-  # carrying the label count as builds of this one.
+  # one inherits its label, tagged or not, so a labelled image counts only when
+  # applying that label was the last step of its build.
   def untagged_builds
     @shell.capture(*Podman.command("images", "--quiet", "--filter", "label=#{label}", "--filter", "dangling=true"))
           .split
+          .select { |id| own_build?(id) }
+  end
+
+  def own_build?(id)
+    newest_step = @shell.capture(*Podman.command("history", "--no-trunc", "--format", "{{.CreatedBy}}", id)).lines.first
+    newest_step.to_s.match?(/LABEL.*built-as.*#{Regexp.escape(@name)}/)
   end
 
   # What every finished build of this image carries, so that one which has
@@ -142,8 +151,8 @@ class ContainerImage
   # A container carries its image's labels, but so does every image built FROM
   # this one, so containers are found by what they were made from: the tagged
   # image and each untagged build.
-  def remove_containers
-    ancestors = (exists? ? [@name] : []) + untagged_builds
+  def remove_containers(builds)
+    ancestors = (exists? ? [@name] : []) + builds
     return if ancestors.empty?
 
     strays = @shell.capture(*Podman.command("ps", "-aq", *ancestors.flat_map { |id| ["--filter", "ancestor=#{id}"] }))
