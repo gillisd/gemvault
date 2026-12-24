@@ -100,15 +100,18 @@ class ContainerImage
   end
 
   def confirm_removed
-    leftovers = builds
+    leftovers = untagged_builds
     return if leftovers.empty?
 
     raise Error, "podman left builds of #{@name} in place: #{leftovers.join(" ")}"
   end
 
-  # The tagged build and every untagged one, by image id.
-  def builds
-    @shell.capture(*Podman.command("images", "--quiet", "--filter", "label=#{label}")).split
+  # The builds a rebuild left untagged, by image id. An image built FROM this
+  # one inherits its label but keeps a tag of its own, so only dangling images
+  # carrying the label count as builds of this one.
+  def untagged_builds
+    @shell.capture(*Podman.command("images", "--quiet", "--filter", "label=#{label}", "--filter", "dangling=true"))
+          .split
   end
 
   # What every finished build of this image carries, so that one which has
@@ -136,11 +139,11 @@ class ContainerImage
                    "-t", @name, "-f", "Dockerfile.test", ".")
   end
 
-  # A container does not match its image's label, so the containers are found
-  # by what they were made from: the tagged image, which may predate the label,
-  # and the id of each labelled build.
+  # A container carries its image's labels, but so does every image built FROM
+  # this one, so containers are found by what they were made from: the tagged
+  # image and each untagged build.
   def remove_containers
-    ancestors = (exists? ? [@name] : []) + builds
+    ancestors = (exists? ? [@name] : []) + untagged_builds
     return if ancestors.empty?
 
     strays = @shell.capture(*Podman.command("ps", "-aq", *ancestors.flat_map { |id| ["--filter", "ancestor=#{id}"] }))

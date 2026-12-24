@@ -26,7 +26,8 @@ RUN dnf \
 
 # The newest RubyGems and Bundler, whatever they are when this layer is built
 # (a rebuild reuses the cached layer; `rake spec:teardown spec:build` drops it
-# unless a build that failed part way left it cached):
+# unless a build that failed part way, or an untagged one made before builds
+# were labelled, left it cached):
 # the project assumes its users run both, and the machinery these specs
 # exercise is theirs, so a stale copy silently tests different code. Fedora's
 # packaged RubyGems trails upstream -- 4.0.22 while 4.1.2 was current -- and

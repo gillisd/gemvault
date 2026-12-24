@@ -2,7 +2,8 @@
 # The project assumes the latest RubyGems and Bundler, and a cached image keeps
 # whatever its build fetched, so the suite says when it has fallen behind.
 # `rake spec:teardown spec:build` brings it level, unless a build that failed
-# part way left the layer that fetched them cached: a plain rebuild reuses it.
+# part way, or an untagged one made before builds were labelled, left the layer
+# that fetched them cached: a plain rebuild reuses it.
 module LatestToolchain
   REPORT = <<~'SH'.freeze
     released() { gem search --remote --exact "$1" | sed -n "s/^$1 (\(.*\))$/\1/p"; }

@@ -5,7 +5,9 @@ RSpec.describe "ContainerImage#destroy" do
   let(:prune_command) { ["podman", "image", "prune", "--force", "--filter", "label=built-as=#{image_name}"] }
   let(:exists_command) { ["podman", "image", "exists", image_name] }
   let(:list_command) { ["podman", "image", "ls", "--quiet"] }
-  let(:builds_command) { ["podman", "images", "--quiet", "--filter", "label=built-as=#{image_name}"] }
+  let(:builds_command) do
+    ["podman", "images", "--quiet", "--filter", "label=built-as=#{image_name}", "--filter", "dangling=true"]
+  end
   let(:ancestors) { %W[#{image_name} img1 img2] }
   let(:containers_command) { ["podman", "ps", "-aq", *ancestors.flat_map { |id| ["--filter", "ancestor=#{id}"] }] }
   let(:builds) { "img1\nimg2\n" }
@@ -45,6 +47,23 @@ RSpec.describe "ContainerImage#destroy" do
       image.destroy
       expect(shell).to have_received(:run).with("podman", "rm", "-f", "aaa", "bbb").ordered
       expect(shell).to have_received(:run).with(*rmi_command).ordered
+    end
+
+    it "removes them before the untagged builds", :aggregate_failures do
+      image.destroy
+      expect(shell).to have_received(:run).with("podman", "rm", "-f", "aaa", "bbb").ordered
+      expect(shell).to have_received(:run).with(*prune_command).ordered
+    end
+  end
+
+  context "when the containers cannot be removed" do
+    let(:strays) { "aaa\n" }
+
+    before { allow(shell).to receive(:run).with("podman", "rm", "-f", "aaa").and_return(false) }
+
+    it "raises" do
+      expect { image.destroy }
+        .to raise_error(ContainerImage::Error, "podman rm of gemvault-test:latest containers failed")
     end
   end
 

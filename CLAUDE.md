@@ -208,7 +208,8 @@ against something other than the code under test:
    a plain `rake spec:build` keeps whatever an earlier build fetched.
    `spec/integration/latest_toolchain_spec.rb` fails when the image falls
    behind; `rake spec:teardown spec:build` drops the cached layer, unless a
-   build that failed part way left it behind, and brings it level.
+   build that failed part way, or an untagged one made before builds were
+   labelled, left it cached, and brings it level.
 5. **dnf runs with stock settings — weak dependencies included.** On a real
    Fedora machine `dnf install ruby` pulls the unbundled default-gem RPMs
    (`rubygem-json`, `rubygem-psych`, …) through the ruby package's Recommends.
