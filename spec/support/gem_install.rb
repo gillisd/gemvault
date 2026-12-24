@@ -11,8 +11,12 @@ module GemInstall
     run_gem_install(
       gem_name: "vault_container_test",
       vault_flags: "--source $WORKDIR/test.gemv",
-      assertions: 'ruby -e "require \'vault_container_test\'; puts VaultContainerTest::VERSION"',
+      assertions: %(ruby -e "require 'vault_container_test'; puts 'loaded ' + VaultContainerTest::VERSION"),
     )
+  end
+
+  def verbose_install
+    run_gem_install(gem_name: "vault_verbose", vault_flags: "--verbose --source $WORKDIR/test.gemv", assertions: "true")
   end
 
   def gem_install_script(gem_name:, vault_flags:, assertions:, version: "1.0.0")

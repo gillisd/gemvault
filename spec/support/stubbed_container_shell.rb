@@ -9,7 +9,7 @@ RSpec.shared_context "with a stubbed container shell" do
 
   let(:build_command) do
     ["podman", "build", "--network=host", "-v", "/src/root:/src:ro,z",
-     "--build-arg", "SOURCE_DIGEST=abc123",
+     "--build-arg", "SOURCE_DIGEST=abc123", "--label", "built-as=gemvault-test:latest",
      "-t", "gemvault-test:latest", "-f", "Dockerfile.test", "."]
   end
 

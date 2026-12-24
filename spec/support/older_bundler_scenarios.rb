@@ -54,6 +54,8 @@ module OlderBundlerScenarios
       unset BUNDLER_VERSION
       rm Gemfile.lock
       echo "now running bundler $(bundle --version)"
+      newest=$(ruby -e 'print Gem::Specification.find_all_by_name("bundler").map(&:version).max')
+      [ "$(bundle --version)" = "$newest" ] && echo "now running the newest bundler installed"
       cat > Gemfile <<GEMFILE
       #{GemIndex.with_source(AddressedVaultScenarios::ADDRESSED_GEMFILE)}
       GEMFILE

@@ -74,4 +74,10 @@ class RubygemsSourceVaultTest < RubygemsSourceVaultCase
     assert_instance_of Gem::Resolver::VaultSet, set
     assert set.prerelease
   end
+
+  def test_dependency_resolver_set_with_compact_index_cache
+    set = vault_source.dependency_resolver_set(false, compact_indexes: {})
+
+    assert_instance_of Gem::Resolver::VaultSet, set
+  end
 end

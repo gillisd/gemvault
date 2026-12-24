@@ -38,8 +38,7 @@ module JsonVersionSkew
   def self.older_in_index
     <<~SH
       #{stub_gem(LOCKED)}
-      mkdir -p /work/src
-      cp /work/json-#{LOCKED}/json-#{LOCKED}.gem /work/src/
+      #{GemIndex.offer("/work/json-#{LOCKED}/json-#{LOCKED}.gem")}
     SH
   end
 

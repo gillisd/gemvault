@@ -3,8 +3,9 @@
 # and bundler may have been reinstalled over the packaged copy.
 module DistroRuby
   # The base image is already a distro ruby, so bundler is already a regular
-  # gem; this only reinstalls it in place, from the cache .gem that pinning
-  # bundler at image build left behind. The line that used to delete a default
+  # gem; this only reinstalls it in place, from the cache .gem that
+  # Dockerfile.test's own `gem install bundler` left behind (Fedora's packaged
+  # bundler has none). The line that used to delete a default
   # bundler gemspec is gone -- it named the official ruby image's gem layout,
   # which no longer exists in the container.
   def self.regular_bundler

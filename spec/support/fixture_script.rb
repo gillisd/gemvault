@@ -1,6 +1,9 @@
 module FixtureScript
   # Generates a bash heredoc that creates a test gem and vault inside the container.
-  # The vault is written to $WORKDIR/test.gemv. The gem is built in $WORKDIR/gems/.
+  # The vault is written to $WORKDIR/test.gemv. The gem is built in $WORKDIR/gems/,
+  # in a subshell: `gem install` takes a matching .gem file from the working
+  # directory ahead of any source, so a shell left beside the built gem would
+  # install that file and prove nothing about the vault.
   #
   # Options:
   #   gems: array of [name, version] pairs (default: one gem)
@@ -9,9 +12,11 @@ module FixtureScript
   def self.preamble(gems: [["vault_test_gem", "1.0.0"]], files: {}, dependencies: {})
     <<~SH
       set -e
-      export WORKDIR=$(mktemp -d)
+      WORKDIR=$(mktemp -d)
+      export WORKDIR
       #{gem_builds(gems: gems, files: files, dependencies: dependencies)}
-      gemvault new $WORKDIR/test && #{vault_add_commands(gems)}
+      gemvault new $WORKDIR/test
+      #{vault_add_commands(gems)}
     SH
   end
 
@@ -20,7 +25,8 @@ module FixtureScript
   def self.additional_vault(vault:, gems:, files: {}, dependencies: {})
     <<~SH
       #{gem_builds(gems: gems, files: files, dependencies: dependencies)}
-      gemvault new $WORKDIR/#{vault} && #{vault_add_commands(gems, vault)}
+      gemvault new $WORKDIR/#{vault}
+      #{vault_add_commands(gems, vault)}
     SH
   end
 
@@ -36,10 +42,12 @@ module FixtureScript
 
     <<~SH
       #{file_write_commands(name: name, gem_files: gem_files)}
+      (
       cd $WORKDIR/gems/#{name} && cat > #{name}.gemspec <<'GEMSPEC'
       #{gemspec_body(name: name, version: version, gem_files: gem_files, deps: deps)}
       GEMSPEC
       gem build #{name}.gemspec 2>&1
+      )
     SH
   end
 
@@ -70,7 +78,7 @@ module FixtureScript
   def self.vault_add_commands(gems, vault = "test")
     gems.map { |name, version|
       "gemvault add $WORKDIR/#{vault}.gemv $WORKDIR/gems/#{name}/#{name}-#{version}.gem"
-    }.join(" && ")
+    }.join("\n")
   end
 
   def self.camelize(name)

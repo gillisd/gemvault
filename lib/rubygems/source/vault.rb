@@ -40,18 +40,23 @@ class Gem::Source::Vault < Gem::Source
 
   def download(spec, dir = Dir.pwd)
     verbose "Extracting #{spec.file_name} from vault at #{@path}"
+    bytes = Gemvault::Vault.open(@path) { |vault| vault.gem_data(entry_for(spec)) }
+
     dest = Pathname(dir).join("cache").tap(&:mkpath).join(spec.file_name)
-
-    Gemvault::Vault.open(@path) do |vault|
-      entry = entry_for(spec)
-      bytes = vault.gem_data(entry)
-      dest.binwrite(bytes)
-    end
-
+    dest.binwrite(bytes)
     dest.to_s
   end
 
-  def dependency_resolver_set(prerelease = nil)
+  # Gem::Source reads publish times over HTTP and asks uri.scheme first, and a
+  # vault's uri is a plain path. A vault records no publish times. RubyGems
+  # warns of that once, naming the first source of a gem none of whose
+  # candidate versions has a publish time, and otherwise lets the vault's
+  # versions past a cooldown silently.
+  def created_at(_name, _version, _suffix = nil)
+    nil
+  end
+
+  def dependency_resolver_set(prerelease = nil, **_index_options)
     require_relative "../resolver/vault_set"
     set = Gem::Resolver::VaultSet.new(self)
     set.prerelease = prerelease
