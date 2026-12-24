@@ -27,7 +27,7 @@ RSpec.describe "bundle install from a plugin source on a Bundler without the aft
     it "leaves the vault unredirected" do
       expect(address_the_vault_after_leaving_older_bundler("bundle plugin install bundler-source-vault"))
         .to fail_showing("now running the newest bundler installed", "Could not reach host gemvault.invalid")
-        .without("now running bundler 4.0.23")
+        .without("now running bundler #{OlderBundlerScenarios::BUNDLER}")
     end
 
     context "when the plugin directory is deleted first" do

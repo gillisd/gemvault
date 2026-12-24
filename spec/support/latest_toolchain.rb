@@ -9,7 +9,7 @@ module LatestToolchain
     released() { gem search --remote --exact "$1" | sed -n "s/^$1 (\(.*\))$/\1/p"; }
     compare() {
       if [ -z "$3" ]; then
-        echo "$1 release unknown: no version in rubygems.org's reply"
+        echo "$1 release unknown: the gem source gave no version"
         return
       fi
       echo "$1 $2 installed and $3 released"
