@@ -29,10 +29,13 @@ class RubygemsVaultThroughRubygemsTest < RubygemsSourceVaultCase
     found = vault_source.dependency_resolver_set.find_all(alpha_request).max_by(&:version)
     home = @tmpdir / "home"
 
-    assert_equal (home / "cache" / "alpha-2.0.0.gem").to_s, found.download(install_dir: home.to_s)
+    path = found.download(install_dir: home.to_s)
+
+    assert_equal (home / "cache" / "alpha-2.0.0.gem").to_s, path
+    assert_equal "alpha-2.0.0", Gem::Package.new(path).spec.full_name
   end
 
-  def test_created_at_for_tuple_is_unknown
+  def test_publish_time_is_unknown
     assert_nil vault_source.created_at_for_tuple(name_tuple("alpha", "2.0.0"))
   end
 

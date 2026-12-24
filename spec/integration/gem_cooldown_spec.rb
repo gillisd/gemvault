@@ -5,7 +5,8 @@ RSpec.describe "a cooldown with a vault as the only source", :integration do
     end
 
     it "warns that the vault publishes no times" do
-      expect(cooldown_run(CooldownScenarios::OUTDATED)).to succeed_showing("does not provide gem publish times")
+      expect(cooldown_run(CooldownScenarios::OUTDATED))
+        .to succeed_showing("#{LoneVault::PATH} does not provide gem publish times")
     end
   end
 
@@ -15,7 +16,8 @@ RSpec.describe "a cooldown with a vault as the only source", :integration do
     end
 
     it "warns that the vault publishes no times" do
-      expect(cooldown_run(CooldownScenarios::UPDATE)).to succeed_showing("does not provide gem publish times")
+      expect(cooldown_run(CooldownScenarios::UPDATE))
+        .to succeed_showing("#{LoneVault::PATH} does not provide gem publish times")
     end
   end
 end

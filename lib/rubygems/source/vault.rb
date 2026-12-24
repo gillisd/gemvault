@@ -48,9 +48,10 @@ class Gem::Source::Vault < Gem::Source
   end
 
   # Gem::Source reads publish times over HTTP and asks uri.scheme first, and a
-  # vault's uri is a plain path. A vault records no publish times: RubyGems warns
-  # of that when no source in the command publishes any, and otherwise lets the
-  # vault's gems past a cooldown without a word.
+  # vault's uri is a plain path. A vault records no publish times. RubyGems
+  # warns of that once, naming the first source of a gem none of whose
+  # candidate versions has a publish time, and otherwise lets the vault's
+  # versions past a cooldown silently.
   def created_at(_name, _version, _suffix = nil)
     nil
   end

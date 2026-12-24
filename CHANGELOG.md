@@ -17,7 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   4.1 asks every source when each gem was published, and the vault source
   crashed with `undefined method 'scheme' for an instance of String`. A vault
   records no publish times, so its gems are never held back; RubyGems warns of
-  that when no source in the command publishes times.
+  that once, for the first gem none of whose candidates has a publish time.
 
 ## [0.3.1] - 2026-11-17
 
