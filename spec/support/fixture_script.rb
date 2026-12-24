@@ -12,9 +12,11 @@ module FixtureScript
   def self.preamble(gems: [["vault_test_gem", "1.0.0"]], files: {}, dependencies: {})
     <<~SH
       set -e
-      export WORKDIR=$(mktemp -d)
+      WORKDIR=$(mktemp -d)
+      export WORKDIR
       #{gem_builds(gems: gems, files: files, dependencies: dependencies)}
-      gemvault new $WORKDIR/test && #{vault_add_commands(gems)}
+      gemvault new $WORKDIR/test
+      #{vault_add_commands(gems)}
     SH
   end
 
@@ -23,7 +25,8 @@ module FixtureScript
   def self.additional_vault(vault:, gems:, files: {}, dependencies: {})
     <<~SH
       #{gem_builds(gems: gems, files: files, dependencies: dependencies)}
-      gemvault new $WORKDIR/#{vault} && #{vault_add_commands(gems, vault)}
+      gemvault new $WORKDIR/#{vault}
+      #{vault_add_commands(gems, vault)}
     SH
   end
 
@@ -75,7 +78,7 @@ module FixtureScript
   def self.vault_add_commands(gems, vault = "test")
     gems.map { |name, version|
       "gemvault add $WORKDIR/#{vault}.gemv $WORKDIR/gems/#{name}/#{name}-#{version}.gem"
-    }.join(" && ")
+    }.join("\n")
   end
 
   def self.camelize(name)
